@@ -24,6 +24,10 @@ Adapted from the EPISERVE status page.
 
 Each check has a timeout of 12 seconds and is repeated once.
 
+- Open connections: open HTTPS connections to all portal services (Traefik, including
+  crawlers), sampled hourly, last 7 days, read from Prometheus. The card shows "No data"
+  when Prometheus cannot be read.
+
 ## Data
 
 The page reads `status.json` from the `data` branch. A CronJob in the cluster

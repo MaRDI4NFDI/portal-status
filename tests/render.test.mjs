@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   STALE_MS, isStale, banner, alertsLine, dayColour, lastDays, barSummary, dayLabel,
-  nextUpdate,
+  nextUpdate, connectionPoints, connectionStats, lineSegments, axisTicks, nearestPoint,
 } from "../render.js";
 
 const now = new Date("2026-11-26T18:00:00Z");
@@ -134,4 +134,41 @@ test("banner ok only when every item is ok", () => {
 
 test("banner is not ok without items", () => {
   assert.equal(banner(fresh({}), now).level, "missing");
+});
+
+test("connectionPoints sorts and drops invalid samples", () => {
+  const p = connectionPoints([["2026-11-30T16:05:00Z", 5], ["2026-11-30T15:05:00Z", 3],
+    ["bad", 1], ["2026-11-30T14:05:00Z", null], null]);
+  assert.deepEqual(p.map((q) => q.v), [3, 5]);
+  assert.deepEqual(connectionPoints(null), []);
+  assert.deepEqual(connectionPoints(undefined), []);
+});
+
+test("connectionStats", () => {
+  const p = [{ t: 1, v: 10 }, { t: 2, v: 30 }, { t: 3, v: 21 }];
+  assert.deepEqual(connectionStats(p), { latest: 21, average: 20, highest: 30, lowest: 10 });
+  assert.equal(connectionStats([]), null);
+});
+
+test("lineSegments breaks the line at a missing sample", () => {
+  const h = 3600000;
+  const p = [0, h, 3 * h, 4 * h].map((t) => ({ t, v: 1 }));
+  assert.deepEqual(lineSegments(p).map((s) => s.length), [2, 2]);
+  assert.deepEqual(lineSegments([]), []);
+});
+
+test("axisTicks covers the maximum with clean steps", () => {
+  assert.deepEqual(axisTicks(3698), [0, 1000, 2000, 3000, 4000]);
+  for (const m of [0, 1, 3, 7, 10, 99, 167, 1000, 1615, 9999]) {
+    const t = axisTicks(m);
+    assert.ok(t[0] === 0 && t[t.length - 1] >= m, `covers ${m}`);
+    assert.ok(t.length >= 2 && t.length <= 7, `${m}: ${t}`);
+    assert.ok(t.every(Number.isInteger), `${m}: ${t}`);
+  }
+});
+
+test("nearestPoint", () => {
+  const p = [{ t: 0, v: 1 }, { t: 10, v: 2 }];
+  assert.equal(nearestPoint(p, 6).v, 2);
+  assert.equal(nearestPoint([], 6), null);
 });

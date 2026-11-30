@@ -94,3 +94,52 @@ export function nextUpdate(now) {
   if (t <= now) t.setUTCHours(t.getUTCHours() + 1);
   return t;
 }
+
+// Open connections: hourly samples of the last CONNECTION_DAYS days.
+export const CONNECTION_DAYS = 7;
+const GAP_MS = 90 * 60 * 1000; // a missing hourly sample interrupts the line
+
+export function connectionPoints(connections) {
+  if (!Array.isArray(connections)) return [];
+  return connections
+    .filter((c) => Array.isArray(c) && Number.isFinite(c[1]) && !Number.isNaN(Date.parse(c[0])))
+    .map(([t, v]) => ({ t: Date.parse(t), v }))
+    .sort((a, b) => a.t - b.t);
+}
+
+export function connectionStats(points) {
+  if (!points.length) return null;
+  const values = points.map((p) => p.v);
+  return {
+    latest: values[values.length - 1],
+    average: Math.round(values.reduce((a, b) => a + b, 0) / values.length),
+    highest: Math.max(...values),
+    lowest: Math.min(...values),
+  };
+}
+
+// Runs of points without a missing sample in between.
+export function lineSegments(points) {
+  const out = [];
+  points.forEach((p, i) => {
+    if (i === 0 || p.t - points[i - 1].t > GAP_MS) out.push([]);
+    out[out.length - 1].push(p);
+  });
+  return out;
+}
+
+// Clean axis values from 0 to at least max, in at most 5 steps.
+export function axisTicks(max) {
+  const top = Math.max(max, 1);
+  const base = 10 ** Math.floor(Math.log10(top));
+  const step = Math.max(1, [0.2, 0.25, 0.5, 1, 2].map((m) => m * base)
+    .find((s) => Number.isInteger(s) && s * 5 >= top) || 1);
+  const ticks = [];
+  for (let v = 0; v < top + step; v += step) ticks.push(v);
+  return ticks;
+}
+
+export function nearestPoint(points, t) {
+  return points.reduce((best, p) =>
+    (!best || Math.abs(p.t - t) < Math.abs(best.t - t) ? p : best), null);
+}
