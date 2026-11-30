@@ -16,7 +16,13 @@ Adapted from the EPISERVE status page.
 | Service | Up when |
 |---|---|
 | Wikibase | the MediaWiki API returns the site statistics (not cached by Varnish) |
+| Search | the entity search (`wbsearchentities`) returns a result |
 | WDQS | the SPARQL endpoint answers `ASK { ?s ?p ?o }` with true |
+| QLever | the SPARQL endpoint answers `ASK { ?s ?p ?o }` with true |
+| DOIP server | `/doip/hello` reports ok and TCP port 3567 answers a DOIP hello (certificate not verified) |
+| FDO server | `/fdo/Q1` returns the record |
+
+Each check has a timeout of 12 seconds and is repeated once.
 
 ## Data
 
