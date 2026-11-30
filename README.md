@@ -1,6 +1,10 @@
 # MaRDI Portal Status
 
+**Live page: https://status.portal.mardi4nfdi.de/**
+
 Static status page for the MaRDI portal, served with GitHub Pages.
+The address above redirects to https://mardi4nfdi.github.io/portal-status/, which also
+works when the cluster is down.
 Adapted from the EPISERVE status page.
 
 ## What the page shows
