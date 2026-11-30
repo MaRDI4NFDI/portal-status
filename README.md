@@ -11,7 +11,7 @@ Adapted from the EPISERVE status page.
 
 - Overall banner: "All systems operational", "Partial outage" (a service is not
   OK), "Critical alerts active" (services are OK but critical alerts are firing)
-  or, when the data is older than 2.5 hours, "Status data is outdated". If the
+  or, when the data is older than 45 minutes, "Status data is outdated". If the
   data cannot be loaded: "Status data unavailable".
 - Number of active warning and critical alerts of the whole cluster, including
   staging (counts only).
@@ -29,13 +29,13 @@ Adapted from the EPISERVE status page.
 Each check has a timeout of 12 seconds and is repeated once.
 
 - Open connections: open HTTPS connections to all portal services (Traefik, including
-  crawlers), sampled hourly, last 7 days, read from Prometheus. The card shows "No data"
+  crawlers), sampled every 15 minutes, last 48 hours, read from Prometheus. The card shows "No data"
   when Prometheus cannot be read.
 
 ## Data
 
 The page reads `status.json` from the `data` branch. A CronJob in the cluster
-(`portal-k8s`, `apps/production/status-page`) replaces that file every hour with
+(`portal-k8s`, `apps/production/status-page`) replaces that file every 15 minutes with
 a force push, so the `data` branch always has a single commit.
 
 If the CronJob cannot read the previous file (including "not found"), it publishes

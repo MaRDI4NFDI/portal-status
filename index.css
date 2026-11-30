@@ -73,14 +73,10 @@ section h2 { margin-top: 12px; }
 }
 .tip[hidden] { display: none; }
 .tip span { color: var(--muted); }
-.connections-data { margin-top: 6px; font-size: .9rem; }
-.connections-data summary { color: var(--muted); cursor: pointer; }
-.connections-data .scroll { max-height: 260px; overflow-y: auto; }
-.connections-data th, .connections-data td { text-align: left; padding: 3px 24px 3px 0; font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) {
   .updated .sep { display: none; }
   .updated .part { display: block; }
   .row { grid-template-columns: 1fr auto; }
   .row .bar { grid-column: 1 / -1; }
 }
-.updated .part { white-space: nowrap; }
+@media (min-width: 601px) { .updated .part { white-space: nowrap; } }

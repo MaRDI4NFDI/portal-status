@@ -9,13 +9,13 @@ const now = new Date("2026-11-26T18:00:00Z");
 const ago = (min) => new Date(now.getTime() - min * 60000).toISOString();
 const fresh = (items = { a: { ok: true } }) => ({ generated_at: ago(10), items });
 
-test("stale constant is 2.5 hours", () => {
-  assert.equal(STALE_MS, 2.5 * 3600 * 1000);
+test("stale constant is 45 minutes", () => {
+  assert.equal(STALE_MS, 45 * 60 * 1000);
 });
 
 test("isStale boundary", () => {
-  assert.equal(isStale(ago(149), now), false);
-  assert.equal(isStale(ago(151), now), true);
+  assert.equal(isStale(ago(44), now), false);
+  assert.equal(isStale(ago(46), now), true);
 });
 
 test("test_banner_when_data_missing", () => {
@@ -99,30 +99,33 @@ test("lastDays carries the check counts", () => {
   assert.deepEqual(days.at(-2), { date: "2026-11-25", colour: "nodata", ok: 0, total: 0 });
 });
 
-test("dayLabel with hourly check counts", () => {
+test("dayLabel with check counts", () => {
   assert.equal(dayLabel({ date: "2026-11-25", colour: "ok", ok: 24, total: 24 }),
-    "2026-11-25: fully up, all 24 hourly checks OK");
+    "2026-11-25: fully up, all 24 checks OK");
   assert.equal(dayLabel({ date: "2026-11-25", colour: "partial", ok: 21, total: 24 }),
-    "2026-11-25: partly down, 21 of 24 hourly checks OK");
+    "2026-11-25: partly down, 21 of 24 checks OK");
   assert.equal(dayLabel({ date: "2026-11-25", colour: "down", ok: 0, total: 24 }),
-    "2026-11-25: down, 0 of 24 hourly checks OK");
+    "2026-11-25: down, 0 of 24 checks OK");
 });
 
 test("dayLabel for today (so far, last check)", () => {
   assert.equal(dayLabel({ date: "2026-11-26", colour: "ok", ok: 8, total: 8 }, "22:05"),
-    "2026-11-26: fully up, all 8 hourly checks so far OK, last check 22:05");
+    "2026-11-26: fully up, all 8 checks so far OK, last check 22:05");
   assert.equal(dayLabel({ date: "2026-11-26", colour: "partial", ok: 7, total: 8 }, "22:05"),
-    "2026-11-26: partly down, 7 of 8 hourly checks so far OK, last check 22:05");
+    "2026-11-26: partly down, 7 of 8 checks so far OK, last check 22:05");
   assert.equal(dayLabel({ date: "2026-11-26", colour: "ok", ok: 1, total: 1 }, "22:05"),
-    "2026-11-26: fully up, 1 hourly check so far, OK, last check 22:05");
+    "2026-11-26: fully up, 1 check so far, OK, last check 22:05");
   assert.equal(dayLabel({ date: "2026-11-25", colour: "nodata", ok: 0, total: 0 }, "22:05"),
     "2026-11-25: no data");
 });
 
-test("nextUpdate: next :05 UTC after now", () => {
-  assert.equal(nextUpdate(new Date("2026-11-26T21:04:59Z")).toISOString(), "2026-11-26T21:05:00.000Z");
-  assert.equal(nextUpdate(new Date("2026-11-26T21:05:00Z")).toISOString(), "2026-11-26T22:05:00.000Z");
-  assert.equal(nextUpdate(new Date("2026-11-26T23:30:00Z")).toISOString(), "2026-11-27T00:05:00.000Z");
+test("nextUpdate: next of the four times per hour", () => {
+  const next = (s) => nextUpdate(new Date(s)).toISOString();
+  assert.equal(next("2026-11-26T21:04:59Z"), "2026-11-26T21:05:00.000Z");
+  assert.equal(next("2026-11-26T21:05:00Z"), "2026-11-26T21:20:00.000Z");
+  assert.equal(next("2026-11-26T21:34:30Z"), "2026-11-26T21:35:00.000Z");
+  assert.equal(next("2026-11-26T21:36:00Z"), "2026-11-26T21:50:00.000Z");
+  assert.equal(next("2026-11-26T23:50:00Z"), "2026-11-27T00:05:00.000Z");
 });
 
 test("banner ok only when every item is ok", () => {
@@ -151,8 +154,8 @@ test("connectionStats", () => {
 });
 
 test("lineSegments breaks the line at a missing sample", () => {
-  const h = 3600000;
-  const p = [0, h, 3 * h, 4 * h].map((t) => ({ t, v: 1 }));
+  const q = 15 * 60000;
+  const p = [0, q, 3 * q, 4 * q].map((t) => ({ t, v: 1 }));
   assert.deepEqual(lineSegments(p).map((s) => s.length), [2, 2]);
   assert.deepEqual(lineSegments([]), []);
 });
@@ -171,4 +174,10 @@ test("nearestPoint", () => {
   const p = [{ t: 0, v: 1 }, { t: 10, v: 2 }];
   assert.equal(nearestPoint(p, 6).v, 2);
   assert.equal(nearestPoint([], 6), null);
+});
+
+test("connectionPoints keeps the last 48 hours", () => {
+  const p = connectionPoints([["2026-11-28T16:04:00Z", 1], ["2026-11-28T16:05:00Z", 2],
+    ["2026-11-30T16:05:00Z", 3]]);
+  assert.deepEqual(p.map((q) => q.v), [2, 3]);
 });

@@ -1,9 +1,9 @@
 import { banner, alertsLine, lastDays, barSummary, dayLabel, nextUpdate,
-  CONNECTION_DAYS, connectionPoints, connectionStats, lineSegments, axisTicks, nearestPoint } from "./render.js";
+  CONNECTION_HOURS, connectionPoints, connectionStats, lineSegments, axisTicks, nearestPoint } from "./render.js";
 
 const RAW_URL =
   "https://raw.githubusercontent.com/MaRDI4NFDI/portal-status/data/status.json";
-const REFRESH_MS = 10 * 60 * 1000;
+const REFRESH_MS = 5 * 60 * 1000;
 
 // ?src= accepts only a same-origin relative path, e.g. sample.json.
 function sourceUrl() {
@@ -88,7 +88,7 @@ const pointTime = (t) => new Date(t).toLocaleString([], {
 function connectionsChart(points, width) {
   const H = 200, L = 48, R = 14, T = 12, B = 26;
   const end = points[points.length - 1].t;
-  const start = end - CONNECTION_DAYS * 86400000;
+  const start = end - CONNECTION_HOURS * 3600000;
   const ticks = axisTicks(Math.max(...points.map((p) => p.v)));
   const max = ticks[ticks.length - 1];
   const x = (t) => L + ((t - start) / (end - start)) * (width - L - R);
@@ -96,21 +96,22 @@ function connectionsChart(points, width) {
 
   const s = connectionStats(points);
   const root = svg("svg", { width, height: H, role: "img", tabindex: "0", class: "chart",
-    "aria-label": `Open connections in the last ${CONNECTION_DAYS} days: latest ${s.latest}, ` +
+    "aria-label": `Open connections in the last ${CONNECTION_HOURS} hours: latest ${s.latest}, ` +
       `average ${s.average}, lowest ${s.lowest}, highest ${s.highest}. Arrow keys read single values.` });
   for (const v of ticks) {
     root.append(svg("line", { x1: L, x2: width - R, y1: y(v), y2: y(v), class: "grid" }),
       svg("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, num(v)));
   }
-  const day = new Date(start);
-  day.setHours(24, 0, 0, 0);
-  let lastLabel = -Infinity;
-  for (; day.getTime() <= end; day.setDate(day.getDate() + 1)) {
-    const px = x(day.getTime());
-    if (px - lastLabel < 56 || px > width - R - 20 || px < L + 16) continue;
-    lastLabel = px;
-    root.append(svg("text", { x: px, y: H - 6, "text-anchor": "middle" },
-      day.toLocaleDateString([], { weekday: "short", day: "numeric" })));
+  // Local times every 6 hours (12 on narrow screens); midnight shows the day.
+  const every = width < 560 ? 12 : 6;
+  const tick = new Date(start);
+  tick.setHours(0, 0, 0, 0);
+  for (; tick.getTime() <= end; tick.setHours(tick.getHours() + every)) {
+    const px = x(tick.getTime());
+    if (px < L + 16 || px > width - R - 16) continue;
+    root.append(svg("text", { x: px, y: H - 6, "text-anchor": "middle" }, tick.getHours() === 0
+      ? tick.toLocaleDateString([], { weekday: "short", day: "numeric" })
+      : tick.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })));
   }
   for (const seg of lineSegments(points)) {
     const d = seg.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join("");
@@ -165,28 +166,6 @@ function connectionsChart(points, width) {
   return wrap;
 }
 
-function connectionsTable(points) {
-  const details = el("details", "connections-data");
-  details.append(el("summary", "", "Show as table"));
-  const table = el("table");
-  const head = el("tr");
-  for (const h of ["Time", "Open connections"]) {
-    const th = el("th", "", h);
-    th.scope = "col";
-    head.append(th);
-  }
-  table.append(head);
-  for (const p of points.slice().reverse()) {
-    const tr = el("tr");
-    tr.append(el("td", "", pointTime(p.t)), el("td", "", num(p.v)));
-    table.append(tr);
-  }
-  const box = el("div", "scroll");
-  box.append(table);
-  details.append(box);
-  return details;
-}
-
 let shown = [];
 
 function drawChart() {
@@ -196,7 +175,6 @@ function drawChart() {
 
 function renderConnections(status) {
   const c = document.getElementById("connections");
-  const open = Boolean(c.querySelector("details[open]"));
   c.replaceChildren();
   shown = connectionPoints(status && status.connections);
   const s = connectionStats(shown);
@@ -205,7 +183,7 @@ function renderConnections(status) {
     return;
   }
   c.append(el("p", "note",
-    `HTTPS connections to all portal services, sampled hourly, last ${CONNECTION_DAYS} days`));
+    `HTTPS connections to all portal services, sampled every 15 minutes, last ${CONNECTION_HOURS} hours`));
   const stats = el("dl", "stats");
   for (const [k, v] of [["Last check", s.latest], ["Average", s.average],
     ["Lowest", s.lowest], ["Highest", s.highest]]) {
@@ -215,9 +193,7 @@ function renderConnections(status) {
   }
   const box = el("div");
   box.id = "connections-chart";
-  const table = connectionsTable(shown);
-  table.open = open;
-  c.append(stats, box, table);
+  c.append(stats, box);
   drawChart();
 }
 
