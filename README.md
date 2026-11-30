@@ -1,0 +1,37 @@
+# MaRDI Portal Status
+
+Static status page for the MaRDI portal, served with GitHub Pages.
+Adapted from the EPISERVE status page.
+
+## What the page shows
+
+- Overall banner: "All systems operational", "Partial outage" (a service is not
+  OK), "Critical alerts active" (services are OK but critical alerts are firing)
+  or, when the data is older than 2.5 hours, "Status data is outdated". If the
+  data cannot be loaded: "Status data unavailable".
+- Number of active warning and critical alerts of the whole cluster, including
+  staging (counts only).
+- Public services, each with a 30-day bar, one square per day:
+
+| Service | Up when |
+|---|---|
+| Wikibase | the MediaWiki API returns the site statistics (not cached by Varnish) |
+| WDQS | the SPARQL endpoint answers `ASK { ?s ?p ?o }` with true |
+
+## Data
+
+The page reads `status.json` from the `data` branch. A CronJob in the cluster
+(`portal-k8s`, `apps/production/status-page`) replaces that file every hour with
+a force push, so the `data` branch always has a single commit.
+
+## Development
+
+No build step, no dependencies.
+
+```
+node --test            # run the tests in tests/
+python3 -m http.server # then open http://localhost:8000/?src=sample.json
+```
+
+`?src=` accepts only a relative path. `sample.json` is a local copy of a status
+file and is not committed.
