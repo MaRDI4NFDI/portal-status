@@ -24,6 +24,10 @@ The page reads `status.json` from the `data` branch. A CronJob in the cluster
 (`portal-k8s`, `apps/production/status-page`) replaces that file every hour with
 a force push, so the `data` branch always has a single commit.
 
+If the CronJob cannot read the previous file (including "not found"), it publishes
+nothing, so that the history is not overwritten. If the `data` branch is lost,
+recreate it with a `status.json` that contains `{"schema": 1, "history": {}}`.
+
 ## Development
 
 No build step, no dependencies.
