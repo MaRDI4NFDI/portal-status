@@ -15,7 +15,8 @@ export function banner(status, now) {
   if (isStale(status.generated_at, now)) {
     return { level: "stale", text: "Status data is outdated" };
   }
-  const items = Object.values(status.items || {});
+  // The workflow server is internal and does not change the banner.
+  const items = Object.values(status.items || {}).filter((i) => !i || i.group !== "prefect");
   // Without any item nothing was checked, so nothing can be reported as operational.
   if (!items.length) return { level: "missing", text: "Status data unavailable" };
   if (items.some((i) => !i || i.ok !== true)) {
@@ -146,4 +147,34 @@ export function axisTicks(max) {
 export function nearestPoint(points, t) {
   return points.reduce((best, p) =>
     (!best || Math.abs(p.t - t) < Math.abs(best.t - t) ? p : best), null);
+}
+
+// Workflow server. "ok" is null when the state could not be determined.
+const stateLevel = (ok) => (ok === true ? "ok" : ok === false ? "down" : "nodata");
+
+export function componentsStatus(items) {
+  const all = items || {};
+  const item = all["prefect.components"];
+  const level = stateLevel(item && item.ok);
+  const parts = Object.entries(all)
+    .filter(([k]) => k.startsWith("prefect.") && k !== "prefect.components" && k !== "prefect.flows")
+    .map(([, v]) => v);
+  const names = (ok) => parts.filter((p) => p.ok === ok).map((p) => p.name).join(", ");
+  if (level === "ok") return { level, text: "up" };
+  if (level === "down") return { level, text: `down (${names(false)})` };
+  const unknown = names(null);
+  return { level, text: unknown ? `unknown (${unknown})` : "unknown" };
+}
+
+export function flowsStatus(items, flows) {
+  const item = (items || {})["prefect.flows"];
+  if (!item || !flows) return { level: "nodata", text: "unknown", detail: null };
+  if (!flows.total) return { level: "nodata", text: "no scheduled flows", detail: null };
+  const errors = flows.total - flows.ok;
+  return {
+    level: stateLevel(item.ok),
+    text: errors ? `${errors} error${errors === 1 ? "" : "s"}` : "up",
+    detail: `${flows.last_ok} of ${flows.total} last runs OK \u00b7 ` +
+      `${flows.scheduled} of ${flows.total} scheduled \u00b7 ${flows.late} late`,
+  };
 }

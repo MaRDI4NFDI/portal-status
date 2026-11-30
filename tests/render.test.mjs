@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   STALE_MS, isStale, banner, alertsLine, dayColour, lastDays, barSummary, dayLabel,
   nextUpdate, connectionPoints, connectionStats, lineSegments, axisTicks, nearestPoint,
+  componentsStatus, flowsStatus,
 } from "../render.js";
 
 const now = new Date("2026-11-26T18:00:00Z");
@@ -180,4 +181,37 @@ test("connectionPoints keeps the last 48 hours", () => {
   const p = connectionPoints([["2026-11-28T16:04:00Z", 1], ["2026-11-28T16:05:00Z", 2],
     ["2026-11-30T16:05:00Z", 3]]);
   assert.deepEqual(p.map((q) => q.v), [2, 3]);
+});
+
+const prefect = (over = {}) => {
+  const ok = { server: true, worker: true, database: true, scheduler: true,
+    components: true, flows: true, ...over };
+  const name = { server: "Server", worker: "Worker", database: "Database", scheduler: "Scheduler" };
+  return Object.fromEntries(Object.entries(ok).map(([k, v]) =>
+    [`prefect.${k}`, { group: "prefect", name: name[k] || k, ok: v }]));
+};
+
+test("the workflow server does not change the banner", () => {
+  const s = fresh({ a: { group: "public", ok: true },
+    ...prefect({ worker: false, components: false, flows: null }) });
+  assert.equal(banner(s, now).level, "ok");
+  assert.equal(banner(fresh(prefect()), now).level, "missing");
+});
+
+test("componentsStatus", () => {
+  assert.deepEqual(componentsStatus(prefect()), { level: "ok", text: "up" });
+  assert.deepEqual(componentsStatus(prefect({ worker: false, database: null, components: false })),
+    { level: "down", text: "down (Worker)" });
+  assert.deepEqual(componentsStatus(prefect({ scheduler: null, components: null })),
+    { level: "nodata", text: "unknown (Scheduler)" });
+  assert.deepEqual(componentsStatus(undefined), { level: "nodata", text: "unknown" });
+});
+
+test("flowsStatus", () => {
+  const f = { total: 6, last_ok: 5, scheduled: 6, late: 0, ok: 5 };
+  assert.deepEqual(flowsStatus(prefect({ flows: false }), f), { level: "down", text: "1 error",
+    detail: "5 of 6 last runs OK \u00b7 6 of 6 scheduled \u00b7 0 late" });
+  assert.equal(flowsStatus(prefect(), { ...f, last_ok: 6, ok: 6 }).text, "up");
+  assert.equal(flowsStatus(prefect({ flows: null }), null).text, "unknown");
+  assert.equal(flowsStatus(prefect({ flows: null }), { ...f, total: 0 }).text, "no scheduled flows");
 });

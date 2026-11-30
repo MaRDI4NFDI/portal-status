@@ -28,6 +28,12 @@ Adapted from the EPISERVE status page.
 
 Each check has a timeout of 12 seconds and is repeated once.
 
+- Workflow Server (Prefect, production work pool only); does not change the banner:
+  - "All components": server, worker, database and scheduler. The scheduler is up when
+    every scheduled flow has a planned run.
+  - "All flows": up when the last run of every scheduled flow completed, the next one is
+    planned and none is overdue by more than an hour. Counts only, no flow names.
+  - "unknown" (grey) when the state cannot be determined; such checks are not counted.
 - Open connections: open HTTPS connections to all portal services (Traefik, including
   crawlers), sampled every 15 minutes, last 48 hours, read from Prometheus. The card shows "No data"
   when Prometheus cannot be read.

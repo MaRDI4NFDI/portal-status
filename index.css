@@ -45,6 +45,7 @@ h2 { font-size: 1.05rem; margin: 28px 0 8px; }
 .alerts.level-ok::before { background: var(--ok); }
 .dot.ok { background: var(--ok); }
 .dot.down { background: var(--down); }
+.dot.nodata { background: var(--nodata); }
 section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 16px 12px; margin-top: 16px; }
 section h2 { margin-top: 12px; }
 .row { display: grid; grid-template-columns: 11rem 9rem 1fr; gap: 10px; align-items: center; padding: 6px 0; }
@@ -54,6 +55,7 @@ section h2 { margin-top: 12px; }
 .bar i.ok { background: var(--ok); }
 .bar i.partial { background: var(--partial); }
 .bar i.down { background: var(--down); }
+.rowdetail { grid-column: 2 / -1; color: var(--muted); font-size: .9rem; margin-top: -2px; }
 .note { margin: 0 0 8px; color: var(--muted); font-size: .9rem; }
 .stats { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0 0 8px; }
 .stats dt { color: var(--muted); font-size: .85rem; }
@@ -78,5 +80,6 @@ section h2 { margin-top: 12px; }
   .updated .part { display: block; }
   .row { grid-template-columns: 1fr auto; }
   .row .bar { grid-column: 1 / -1; }
+  .rowdetail { grid-column: 1 / -1; margin-top: 0; }
 }
 @media (min-width: 601px) { .updated .part { white-space: nowrap; } }

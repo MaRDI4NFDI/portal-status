@@ -1,5 +1,6 @@
 import { banner, alertsLine, lastDays, barSummary, dayLabel, nextUpdate,
-  CONNECTION_HOURS, connectionPoints, connectionStats, lineSegments, axisTicks, nearestPoint } from "./render.js";
+  CONNECTION_HOURS, connectionPoints, connectionStats, lineSegments, axisTicks, nearestPoint,
+  componentsStatus, flowsStatus } from "./render.js";
 
 const RAW_URL =
   "https://raw.githubusercontent.com/MaRDI4NFDI/portal-status/data/status.json";
@@ -35,11 +36,14 @@ function when(iso, short) {
 }
 
 // Status dot: colour plus glyph plus text label (never colour only).
-function dot(ok) {
-  const d = el("span", `dot ${ok ? "ok" : "down"}`, ok ? "\u2713" : "\u2715");
+const DOTS = { ok: ["\u2713", "OK"], down: ["\u2715", "Down"], nodata: ["\u2013", "Unknown"] };
+
+function dot(level) {
+  const [glyph, label] = DOTS[level];
+  const d = el("span", `dot ${level}`, glyph);
   d.setAttribute("role", "img");
-  d.setAttribute("aria-label", ok ? "OK" : "Down");
-  d.title = ok ? "OK" : "Down";
+  d.setAttribute("aria-label", label);
+  d.title = label;
   return d;
 }
 
@@ -67,9 +71,31 @@ function barRow(status, key, v, now, word) {
   const r = el("div", "row");
   r.append(el("span", "", v.name));
   const st = el("span", "status");
-  st.append(dot(v.ok), document.createTextNode(v.ok ? word[0] : word[1]));
+  st.append(dot(v.ok ? "ok" : "down"), document.createTextNode(v.ok ? word[0] : word[1]));
   r.append(st, bar(status.history, key, now));
   return r;
+}
+
+function prefectRow(status, key, name, state, now) {
+  const r = el("div", "row");
+  r.append(el("span", "", name));
+  const st = el("span", "status");
+  st.append(dot(state.level), document.createTextNode(state.text));
+  r.append(st, bar(status.history, key, now));
+  if (state.detail) r.append(el("div", "rowdetail", state.detail));
+  return r;
+}
+
+function renderPrefect(status, now) {
+  const c = document.getElementById("prefect");
+  c.replaceChildren();
+  if (!status || !status.items || !status.items["prefect.components"]) {
+    c.append(el("p", "note", "No data"));
+    return;
+  }
+  c.append(
+    prefectRow(status, "prefect.components", "All components", componentsStatus(status.items), now),
+    prefectRow(status, "prefect.flows", "All flows", flowsStatus(status.items, status.flows), now));
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -226,6 +252,7 @@ function render(status, now) {
 
   const pub = document.getElementById("public");
   pub.replaceChildren();
+  renderPrefect(status, now);
   try {
     renderConnections(status);
   } catch (e) {
