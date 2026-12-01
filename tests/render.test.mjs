@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   STALE_MS, isStale, banner, alertsLine, dayColour, lastDays, barSummary, dayLabel,
   nextUpdate, connectionPoints, connectionStats, lineSegments, axisTicks, nearestPoint,
-  componentsStatus, flowsStatus,
+  componentsStatus, flowsStatus, latencyPoints, seconds,
 } from "../render.js";
 
 const now = new Date("2026-11-26T18:00:00Z");
@@ -214,4 +214,17 @@ test("flowsStatus", () => {
   assert.equal(flowsStatus(prefect(), { ...f, last_ok: 6, ok: 6 }).text, "up");
   assert.equal(flowsStatus(prefect({ flows: null }), null).text, "unknown");
   assert.equal(flowsStatus(prefect({ flows: null }), { ...f, total: 0 }).text, "no scheduled flows");
+});
+
+test("latencyPoints sorts, limits to 48 hours and drops incomplete samples", () => {
+  const p = latencyPoints([["2026-11-30T16:05:00Z", 0.1, 1, 10],
+    ["2026-11-30T15:05:00Z", 0.2, 2, 5], ["2026-11-27T15:05:00Z", 1, 1, 1],
+    ["2026-11-30T14:05:00Z", 0.1, 1], ["2026-11-30T13:05:00Z", 0.1, null, 2], ["bad", 1, 1, 1], null]);
+  assert.deepEqual(p.map((q) => q.v), [[0.2, 2, 5], [0.1, 1, 10]]);
+  assert.deepEqual(latencyPoints(null), []);
+  assert.deepEqual(latencyPoints(undefined), []);
+});
+
+test("seconds", () => {
+  assert.deepEqual([0.059, 0.916, 1, 10].map(seconds), ["0.06 s", "0.92 s", "1.0 s", "10.0 s"]);
 });

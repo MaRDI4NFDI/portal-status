@@ -37,6 +37,10 @@ Each check has a timeout of 12 seconds and is repeated once.
 - Open connections: open HTTPS connections to all portal services (Traefik, including
   crawlers), sampled every 15 minutes, last 48 hours, read from Prometheus. The card shows "No data"
   when Prometheus cannot be read.
+- Request latency: p50, p95 and p99 of the duration of all HTTPS requests (Traefik, including
+  crawlers and errors), the same metric as in the Grafana dashboard "MaRDI Traefik Overview",
+  but averaged over 15 instead of 2 minutes. The largest finite histogram bucket is 10 s, so
+  slower requests show as 10 s. Last 48 hours; "No data" when Prometheus cannot be read.
 
 ## Data
 

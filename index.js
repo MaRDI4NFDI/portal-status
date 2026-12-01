@@ -1,6 +1,6 @@
 import { banner, alertsLine, lastDays, barSummary, dayLabel, nextUpdate,
-  CONNECTION_HOURS, connectionPoints, connectionStats, lineSegments, axisTicks, nearestPoint,
-  componentsStatus, flowsStatus } from "./render.js";
+  GRAPH_HOURS, PERCENTILES, connectionPoints, connectionStats, latencyPoints, seconds,
+  lineSegments, axisTicks, nearestPoint, componentsStatus, flowsStatus } from "./render.js";
 
 const RAW_URL =
   "https://raw.githubusercontent.com/MaRDI4NFDI/portal-status/data/status.json";
@@ -111,22 +111,21 @@ const num = (v) => v.toLocaleString("en-US");
 const pointTime = (t) => new Date(t).toLocaleString([], {
   weekday: "short", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-function connectionsChart(points, width) {
+// series: [{ name, cls, value(point) }]; label: text for screen readers; format: of a value.
+function lineChart(points, width, { series, label, format, tickFormat, area }) {
   const H = 200, L = 48, R = 14, T = 12, B = 26;
   const end = points[points.length - 1].t;
-  const start = end - CONNECTION_HOURS * 3600000;
-  const ticks = axisTicks(Math.max(...points.map((p) => p.v)));
+  const start = end - GRAPH_HOURS * 3600000;
+  const ticks = axisTicks(Math.max(...points.flatMap((p) => series.map((s) => s.value(p)))));
   const max = ticks[ticks.length - 1];
   const x = (t) => L + ((t - start) / (end - start)) * (width - L - R);
   const y = (v) => T + (1 - v / max) * (H - T - B);
 
-  const s = connectionStats(points);
   const root = svg("svg", { width, height: H, role: "img", tabindex: "0", class: "chart",
-    "aria-label": `Open connections in the last ${CONNECTION_HOURS} hours: latest ${s.latest}, ` +
-      `average ${s.average}, lowest ${s.lowest}, highest ${s.highest}. Arrow keys read single values.` });
+    "aria-label": `${label} Arrow keys read single values.` });
   for (const v of ticks) {
     root.append(svg("line", { x1: L, x2: width - R, y1: y(v), y2: y(v), class: "grid" }),
-      svg("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, num(v)));
+      svg("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, tickFormat(v)));
   }
   // Local times every 6 hours (12 on narrow screens); midnight shows the day.
   const every = width < 560 ? 12 : 6;
@@ -139,36 +138,49 @@ function connectionsChart(points, width) {
       ? tick.toLocaleDateString([], { weekday: "short", day: "numeric" })
       : tick.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })));
   }
-  for (const seg of lineSegments(points)) {
-    const d = seg.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join("");
-    if (seg.length > 1) {
-      root.append(svg("path", { class: "area",
-        d: `${d}L${x(seg[seg.length - 1].t).toFixed(1)} ${y(0)}L${x(seg[0].t).toFixed(1)} ${y(0)}Z` }));
-      root.append(svg("path", { class: "line", d }));
-    } else {
-      root.append(svg("circle", { class: "mark", r: 4, cx: x(seg[0].t), cy: y(seg[0].v) }));
-    }
-  }
   const last = points[points.length - 1];
-  root.append(svg("circle", { class: "mark", r: 4, cx: x(last.t), cy: y(last.v) }));
+  for (const { cls, value } of series) {
+    const xy = (p) => `${x(p.t).toFixed(1)} ${y(value(p)).toFixed(1)}`;
+    const dotAt = (p) => svg("circle", { class: `mark ${cls}`, r: 4, cx: x(p.t), cy: y(value(p)) });
+    for (const seg of lineSegments(points)) {
+      const d = seg.map((p, i) => `${i ? "L" : "M"}${xy(p)}`).join("");
+      if (seg.length === 1) {
+        root.append(dotAt(seg[0]));
+        continue;
+      }
+      if (area) {
+        root.append(svg("path", { class: `area ${cls}`,
+          d: `${d}L${x(seg[seg.length - 1].t).toFixed(1)} ${y(0)}L${x(seg[0].t).toFixed(1)} ${y(0)}Z` }));
+      }
+      root.append(svg("path", { class: `line ${cls}`, d }));
+    }
+    root.append(dotAt(last));
+  }
 
   const cross = svg("line", { class: "cross", y1: T, y2: H - B });
-  const mark = svg("circle", { class: "mark", r: 5 });
+  const marks = series.map(({ cls }) => svg("circle", { class: `mark ${cls}`, r: 5 }));
   const tip = el("div", "tip");
-  for (const e of [cross, mark]) e.style.display = "none";
+  for (const e of [cross, ...marks]) e.style.display = "none";
   tip.hidden = true;
-  root.append(cross, mark);
+  root.append(cross, ...marks);
   let current = null;
   const show = (p) => {
     current = p;
-    for (const e of [cross, mark]) e.style.display = p ? "" : "none";
+    for (const e of [cross, ...marks]) e.style.display = p ? "" : "none";
     tip.hidden = !p;
     if (!p) return;
     cross.setAttribute("x1", x(p.t));
     cross.setAttribute("x2", x(p.t));
-    mark.setAttribute("cx", x(p.t));
-    mark.setAttribute("cy", y(p.v));
-    tip.replaceChildren(el("strong", "", num(p.v)), el("span", "", pointTime(p.t)));
+    series.forEach(({ value }, i) => {
+      marks[i].setAttribute("cx", x(p.t));
+      marks[i].setAttribute("cy", y(value(p)));
+    });
+    const values = series.map(({ name, cls, value }) => {
+      const v = el("strong", "", format(value(p)));
+      if (name) v.prepend(el("i", `key ${cls}`), `${name} `);
+      return v;
+    });
+    tip.replaceChildren(...values, el("span", "", pointTime(p.t)));
     const half = tip.offsetWidth / 2;
     tip.style.left = `${Math.min(Math.max(x(p.t), half), width - half)}px`;
   };
@@ -192,35 +204,79 @@ function connectionsChart(points, width) {
   return wrap;
 }
 
-let shown = [];
+const CONNECTIONS = {
+  series: [{ cls: "single", value: (p) => p.v }],
+  format: num, tickFormat: num, area: true,
+};
 
-function drawChart() {
-  const box = document.getElementById("connections-chart");
-  if (box && shown.length) box.replaceChildren(connectionsChart(shown, box.clientWidth));
+const LATENCY = {
+  series: PERCENTILES.map((name, i) => ({ name, cls: name, value: (p) => p.v[i] })),
+  format: seconds, tickFormat: (v) => `${v} s`, area: false,
+};
+
+// Graphs on the page, by the id of their box; redrawn when the window is resized.
+const graphs = new Map();
+
+function drawCharts() {
+  for (const [id, { points, options }] of graphs) {
+    const box = document.getElementById(id);
+    if (box) box.replaceChildren(lineChart(points, box.clientWidth, options));
+  }
 }
 
-function renderConnections(status) {
-  const c = document.getElementById("connections");
+// A card: note, numbers above the graph, optional legend and the graph.
+function renderGraph(id, points, note, numbers, options) {
+  const c = document.getElementById(id);
+  const boxId = `${id}-chart`;
+  graphs.delete(boxId);
   c.replaceChildren();
-  shown = connectionPoints(status && status.connections);
-  const s = connectionStats(shown);
-  if (!s) {
+  if (!points.length) {
     c.append(el("p", "note", "No data"));
     return;
   }
-  c.append(el("p", "note",
-    `HTTPS connections to all portal services, sampled every 15 minutes, last ${CONNECTION_HOURS} hours`));
   const stats = el("dl", "stats");
-  for (const [k, v] of [["Last check", s.latest], ["Average", s.average],
-    ["Lowest", s.lowest], ["Highest", s.highest]]) {
+  for (const [k, v] of numbers) {
     const d = el("div");
-    d.append(el("dt", "", k), el("dd", "", num(v)));
+    d.append(el("dt", "", k), el("dd", "", v));
     stats.append(d);
   }
+  c.append(el("p", "note", note), stats);
+  if (options.series.length > 1) {
+    const legend = el("ul", "legend");
+    for (const { name, cls } of options.series) {
+      const item = el("li", "", name);
+      item.prepend(el("i", `key ${cls}`));
+      legend.append(item);
+    }
+    c.append(legend);
+  }
   const box = el("div");
-  box.id = "connections-chart";
-  c.append(stats, box);
-  drawChart();
+  box.id = boxId;
+  c.append(box);
+  graphs.set(boxId, { points, options });
+}
+
+function renderConnections(status) {
+  const points = connectionPoints(status && status.connections);
+  const s = connectionStats(points);
+  renderGraph("connections", points,
+    `HTTPS connections to all portal services, sampled every 15 minutes, last ${GRAPH_HOURS} hours`,
+    s ? [["Last check", num(s.latest)], ["Average", num(s.average)],
+      ["Lowest", num(s.lowest)], ["Highest", num(s.highest)]] : [],
+    { ...CONNECTIONS, label: s ? `Open connections in the last ${GRAPH_HOURS} hours: ` +
+      `latest ${s.latest}, average ${s.average}, lowest ${s.lowest}, highest ${s.highest}.` : "" });
+}
+
+function renderLatency(status) {
+  const points = latencyPoints(status && status.latency);
+  const latest = points.length ? points[points.length - 1].v : [];
+  const numbers = latest.map((v, i) => [`${PERCENTILES[i]}, last check`, seconds(v)]);
+  renderGraph("latency", points,
+    "Duration of HTTPS requests to all portal services. p50, p95 and p99: 50, 95 and 99 percent " +
+    `of the requests took at most this long. Last ${GRAPH_HOURS} hours`,
+    numbers,
+    { ...LATENCY, label: `Request latency in the last ${GRAPH_HOURS} hours. Latest: ` +
+      `${numbers.map(([, v], i) => `${PERCENTILES[i]} ${v}`).join(", ")}.` });
 }
 
 function render(status, now) {
@@ -253,11 +309,15 @@ function render(status, now) {
   const pub = document.getElementById("public");
   pub.replaceChildren();
   renderPrefect(status, now);
-  try {
-    renderConnections(status);
-  } catch (e) {
-    document.getElementById("connections").replaceChildren(el("p", "note", "No data"));
+  for (const [id, draw] of [["connections", renderConnections], ["latency", renderLatency]]) {
+    try {
+      draw(status);
+    } catch (e) {
+      graphs.delete(`${id}-chart`);
+      document.getElementById(id).replaceChildren(el("p", "note", "No data"));
+    }
   }
+  drawCharts();
   if (!status) return;
 
   for (const [k, v] of itemsOf(status, "public")) {
@@ -276,6 +336,6 @@ async function refresh() {
   render(status, new Date());
 }
 
-window.addEventListener("resize", drawChart);
+window.addEventListener("resize", drawCharts);
 refresh();
 setInterval(refresh, REFRESH_MS);

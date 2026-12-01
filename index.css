@@ -2,14 +2,14 @@
   --bg: #f6f7f9; --card: #ffffff; --text: #1d2430; --muted: #5d6879; --line: #dde1e8;
   --ok: #2f9e5b; --partial: #e08a1e; --down: #d23b3b; --nodata: #b7bdc8;
   --ok-bg: #e4f5ea; --warn-bg: #fdf0dc; --down-bg: #fbe3e3; --grey-bg: #e9ecf1;
-  --series: #2a78d6;
+  --series: #2a78d6; --p50: #008300; --p95: #eda100; --p99: #2a78d6;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #12161c; --card: #1b212a; --text: #e6e9ee; --muted: #9aa5b5; --line: #2c3541;
     --ok: #3cbf74; --partial: #eaa03c; --down: #ee5a5a; --nodata: #4b5565;
     --ok-bg: #173325; --warn-bg: #3a2a12; --down-bg: #3d1b1b; --grey-bg: #262d38;
-    --series: #3987e5;
+    --series: #3987e5; --p50: #007a3d; --p95: #c98500; --p99: #3987e5;
   }
 }
 * { box-sizing: border-box; }
@@ -64,9 +64,13 @@ section h2 { margin-top: 12px; }
 .chart { display: block; touch-action: pan-y; }
 .chart text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .chart .grid { stroke: var(--line); stroke-width: 1; }
-.chart .line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.chart .area { fill: var(--series); opacity: .1; }
-.chart .mark { fill: var(--series); stroke: var(--card); stroke-width: 2; }
+.single { --c: var(--series); }
+.p50 { --c: var(--p50); }
+.p95 { --c: var(--p95); }
+.p99 { --c: var(--p99); }
+.chart .line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .area { fill: var(--c); opacity: .1; }
+.chart .mark { fill: var(--c); stroke: var(--card); stroke-width: 2; }
 .chart .cross { stroke: var(--muted); stroke-width: 1; }
 .tip {
   position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
@@ -75,6 +79,8 @@ section h2 { margin-top: 12px; }
 }
 .tip[hidden] { display: none; }
 .tip span { color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; padding: 0; margin: 0 0 8px; font-size: .85rem; color: var(--muted); }
+.key { display: inline-block; width: 12px; height: 3px; border-radius: 2px; background: var(--c); vertical-align: middle; margin-right: 6px; }
 @media (max-width: 600px) {
   .updated .sep { display: none; }
   .updated .part { display: block; }

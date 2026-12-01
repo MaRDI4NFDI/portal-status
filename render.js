@@ -97,19 +97,37 @@ export function nextUpdate(now) {
   return t;
 }
 
-// Open connections: samples of the last CONNECTION_HOURS hours, one every 15 minutes.
-export const CONNECTION_HOURS = 48;
+// Graphs: samples of the last GRAPH_HOURS hours, one every 15 minutes.
+export const GRAPH_HOURS = 48;
 const GAP_MS = 25 * 60 * 1000; // a missing sample interrupts the line
+
+const lastHours = (points) => {
+  points.sort((a, b) => a.t - b.t);
+  if (!points.length) return points;
+  const start = points[points.length - 1].t - GRAPH_HOURS * 3600000;
+  return points.filter((p) => p.t >= start);
+};
 
 export function connectionPoints(connections) {
   if (!Array.isArray(connections)) return [];
-  const points = connections
+  return lastHours(connections
     .filter((c) => Array.isArray(c) && Number.isFinite(c[1]) && !Number.isNaN(Date.parse(c[0])))
-    .map(([t, v]) => ({ t: Date.parse(t), v }))
-    .sort((a, b) => a.t - b.t);
-  if (!points.length) return points;
-  const start = points[points.length - 1].t - CONNECTION_HOURS * 3600000;
-  return points.filter((p) => p.t >= start);
+    .map(([t, v]) => ({ t: Date.parse(t), v })));
+}
+
+// Request latency: "v" holds the seconds of every percentile, in this order.
+export const PERCENTILES = ["p50", "p95", "p99"];
+
+export function latencyPoints(latency) {
+  if (!Array.isArray(latency)) return [];
+  return lastHours(latency
+    .filter((l) => Array.isArray(l) && !Number.isNaN(Date.parse(l[0])) &&
+      PERCENTILES.every((_, i) => Number.isFinite(l[i + 1])))
+    .map(([t, ...v]) => ({ t: Date.parse(t), v: v.slice(0, PERCENTILES.length) })));
+}
+
+export function seconds(v) {
+  return `${v < 1 ? v.toFixed(2) : v.toFixed(1)} s`;
 }
 
 export function connectionStats(points) {
