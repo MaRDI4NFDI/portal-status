@@ -64,7 +64,7 @@ function bar(history, key, now) {
 }
 
 function itemsOf(status, group) {
-  return Object.entries(status.items || {}).filter(([, v]) => v.group === group);
+  return Object.entries(status.items || {}).filter(([, v]) => v && v.group === group);
 }
 
 function barRow(status, key, v, now, word) {
@@ -308,7 +308,11 @@ function render(status, now) {
 
   const pub = document.getElementById("public");
   pub.replaceChildren();
-  renderPrefect(status, now);
+  try {
+    renderPrefect(status, now);
+  } catch (e) {
+    document.getElementById("prefect").replaceChildren(el("p", "note", "No data"));
+  }
   for (const [id, draw] of [["connections", renderConnections], ["latency", renderLatency]]) {
     try {
       draw(status);
@@ -333,7 +337,11 @@ async function refresh() {
   } catch (e) {
     status = null;
   }
-  render(status, new Date());
+  try {
+    render(status, new Date());
+  } catch (e) {
+    console.error(e);
+  }
 }
 
 window.addEventListener("resize", drawCharts);

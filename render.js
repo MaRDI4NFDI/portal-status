@@ -176,10 +176,14 @@ export function componentsStatus(items) {
   const level = stateLevel(item && item.ok);
   const parts = Object.entries(all)
     .filter(([k]) => k.startsWith("prefect.") && k !== "prefect.components" && k !== "prefect.flows")
-    .map(([, v]) => v);
+    .map(([, v]) => v)
+    .filter(Boolean);
   const names = (ok) => parts.filter((p) => p.ok === ok).map((p) => p.name).join(", ");
   if (level === "ok") return { level, text: "up" };
-  if (level === "down") return { level, text: `down (${names(false)})` };
+  if (level === "down") {
+    const down = names(false);
+    return { level, text: down ? `down (${down})` : "down" };
+  }
   const unknown = names(null);
   return { level, text: unknown ? `unknown (${unknown})` : "unknown" };
 }
@@ -187,6 +191,10 @@ export function componentsStatus(items) {
 export function flowsStatus(items, flows) {
   const item = (items || {})["prefect.flows"];
   if (!item || !flows) return { level: "nodata", text: "unknown", detail: null };
+  const counts = ["total", "ok", "last_ok", "scheduled", "late"];
+  if (!counts.every((k) => Number.isFinite(flows[k]))) {
+    return { level: "nodata", text: "unknown", detail: null };
+  }
   if (!flows.total) return { level: "nodata", text: "no scheduled flows", detail: null };
   const errors = flows.total - flows.ok;
   return {

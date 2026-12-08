@@ -205,6 +205,8 @@ test("componentsStatus", () => {
   assert.deepEqual(componentsStatus(prefect({ scheduler: null, components: null })),
     { level: "nodata", text: "unknown (Scheduler)" });
   assert.deepEqual(componentsStatus(undefined), { level: "nodata", text: "unknown" });
+  assert.deepEqual(componentsStatus({ ...prefect({ components: false }), "prefect.worker": null }),
+    { level: "down", text: "down" });
 });
 
 test("flowsStatus", () => {
@@ -214,6 +216,11 @@ test("flowsStatus", () => {
   assert.equal(flowsStatus(prefect(), { ...f, last_ok: 6, ok: 6 }).text, "up");
   assert.equal(flowsStatus(prefect({ flows: null }), null).text, "unknown");
   assert.equal(flowsStatus(prefect({ flows: null }), { ...f, total: 0 }).text, "no scheduled flows");
+  for (const k of ["ok", "total", "last_ok", "scheduled", "late"]) {
+    assert.deepEqual(flowsStatus(prefect(), { ...f, [k]: undefined }),
+      { level: "nodata", text: "unknown", detail: null }, k);
+  }
+  assert.equal(flowsStatus(prefect(), { ...f, ok: null }).text, "unknown");
 });
 
 test("latencyPoints sorts, limits to 48 hours and drops incomplete samples", () => {
