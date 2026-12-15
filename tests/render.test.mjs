@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   STALE_MS, isStale, banner, alertsLine, dayColour, lastDays, barSummary, dayLabel,
   nextUpdate, connectionPoints, connectionStats, lineSegments, axisTicks, nearestPoint,
-  componentsStatus, flowsStatus, latencyPoints, seconds,
+  componentsStatus, flowsStatus, latencyPoints, seconds, averageValue,
 } from "../render.js";
 
 const now = new Date("2026-11-26T18:00:00Z");
@@ -234,4 +234,12 @@ test("latencyPoints sorts, limits to 48 hours and drops incomplete samples", () 
 
 test("seconds", () => {
   assert.deepEqual([0.059, 0.916, 1, 10].map(seconds), ["0.06 s", "0.92 s", "1.0 s", "10.0 s"]);
+});
+
+test("averageValue accepts only finite non-negative numbers", () => {
+  assert.equal(averageValue(1235), 1235);
+  assert.equal(averageValue(0), 0);
+  for (const bad of [null, undefined, "12", NaN, Infinity, -1, {}]) {
+    assert.equal(averageValue(bad), null);
+  }
 });

@@ -35,7 +35,8 @@ Each check has a timeout of 12 seconds and is repeated once.
     planned and none is overdue by more than an hour. Counts only, no flow names.
   - "unknown" (grey) when the state cannot be determined; such checks are not counted.
 - Open connections: open HTTPS connections to all portal services (Traefik, including
-  crawlers), sampled every 15 minutes, last 48 hours, read from Prometheus. The card shows "No data"
+  crawlers), sampled every 15 minutes, last 48 hours, read from Prometheus. The dashed line is the average of the last 7 days (`connections_avg_7d`); it is left
+  out when the field is missing. The card shows "No data"
   when Prometheus cannot be read.
 - Request latency: p50, p95 and p99 of the duration of all HTTPS requests (Traefik, including
   crawlers and errors), the same metric as in the Grafana dashboard "MaRDI Traefik Overview",

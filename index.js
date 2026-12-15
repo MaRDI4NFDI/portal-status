@@ -1,5 +1,5 @@
 import { banner, alertsLine, lastDays, barSummary, dayLabel, nextUpdate,
-  GRAPH_HOURS, PERCENTILES, connectionPoints, connectionStats, latencyPoints, seconds,
+  GRAPH_HOURS, PERCENTILES, averageValue, connectionPoints, connectionStats, latencyPoints, seconds,
   lineSegments, axisTicks, nearestPoint, componentsStatus, flowsStatus } from "./render.js";
 
 const RAW_URL =
@@ -112,11 +112,13 @@ const pointTime = (t) => new Date(t).toLocaleString([], {
   weekday: "short", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 // series: [{ name, cls, value(point) }]; label: text for screen readers; format: of a value.
-function lineChart(points, width, { series, label, format, tickFormat, area }) {
+// average: optional { value, name } drawn as a dashed horizontal line.
+function lineChart(points, width, { series, label, format, tickFormat, area, average }) {
   const H = 200, L = 48, R = 14, T = 12, B = 26;
   const end = points[points.length - 1].t;
   const start = end - GRAPH_HOURS * 3600000;
-  const ticks = axisTicks(Math.max(...points.flatMap((p) => series.map((s) => s.value(p)))));
+  const ticks = axisTicks(Math.max(average ? average.value : 0,
+    ...points.flatMap((p) => series.map((s) => s.value(p)))));
   const max = ticks[ticks.length - 1];
   const x = (t) => L + ((t - start) / (end - start)) * (width - L - R);
   const y = (v) => T + (1 - v / max) * (H - T - B);
@@ -137,6 +139,13 @@ function lineChart(points, width, { series, label, format, tickFormat, area }) {
     root.append(svg("text", { x: px, y: H - 6, "text-anchor": "middle" }, tick.getHours() === 0
       ? tick.toLocaleDateString([], { weekday: "short", day: "numeric" })
       : tick.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })));
+  }
+  if (average) {
+    const ay = y(average.value);
+    root.append(svg("line", { x1: L, x2: width - R, y1: ay, y2: ay, class: "average" }),
+      // Above the line, or below it when the line is near the top of the graph.
+      svg("text", { x: width - R, y: ay > T + 14 ? ay - 5 : ay + 15, "text-anchor": "end",
+        class: "average-label" }, `${average.name}: ${format(average.value)}`));
   }
   const last = points[points.length - 1];
   for (const { cls, value } of series) {
@@ -259,12 +268,16 @@ function renderGraph(id, points, note, numbers, options) {
 function renderConnections(status) {
   const points = connectionPoints(status && status.connections);
   const s = connectionStats(points);
+  const avg = averageValue(status && status.connections_avg_7d);
+  const average = avg === null ? null : { value: avg, name: "7-day average" };
   renderGraph("connections", points,
     `HTTPS connections to all portal services, sampled every 15 minutes, last ${GRAPH_HOURS} hours`,
     s ? [["Last check", num(s.latest)], ["Average", num(s.average)],
-      ["Lowest", num(s.lowest)], ["Highest", num(s.highest)]] : [],
-    { ...CONNECTIONS, label: s ? `Open connections in the last ${GRAPH_HOURS} hours: ` +
-      `latest ${s.latest}, average ${s.average}, lowest ${s.lowest}, highest ${s.highest}.` : "" });
+      ["Lowest", num(s.lowest)], ["Highest", num(s.highest)],
+      ...(average ? [["7-day average", num(avg)]] : [])] : [],
+    { ...CONNECTIONS, average, label: s ? `Open connections in the last ${GRAPH_HOURS} hours: ` +
+      `latest ${s.latest}, average ${s.average}, lowest ${s.lowest}, highest ${s.highest}.` +
+      (average ? ` Average of the last 7 days: ${avg}.` : "") : "" });
 }
 
 function renderLatency(status) {

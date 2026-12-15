@@ -69,6 +69,8 @@ section h2 { margin-top: 12px; }
 .p95 { --c: var(--p95); }
 .p99 { --c: var(--p99); }
 .chart .line { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .average { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart .average-label { font-size: 11px; }
 .chart .area { fill: var(--c); opacity: .1; }
 .chart .mark { fill: var(--c); stroke: var(--card); stroke-width: 2; }
 .chart .cross { stroke: var(--muted); stroke-width: 1; }

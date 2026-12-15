@@ -130,6 +130,11 @@ export function seconds(v) {
   return `${v < 1 ? v.toFixed(2) : v.toFixed(1)} s`;
 }
 
+// Average of the last 7 days (connections_avg_7d); null when missing or not a number.
+export function averageValue(v) {
+  return Number.isFinite(v) && v >= 0 ? v : null;
+}
+
 export function connectionStats(points) {
   if (!points.length) return null;
   const values = points.map((p) => p.v);
